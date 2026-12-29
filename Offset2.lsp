@@ -23,7 +23,7 @@
 
 (defun c:OFFSET2 (/ x d sel obj pt gap _echo prev *error*)
 
-	; Undo partial changes and restore command echo in error cases
+	; Close the open undo group and restore command echo on error or cancel
   (defun *error* (msg)
     (if _echo
       (progn
@@ -41,7 +41,7 @@
   (or *o2-erase* (setq *o2-erase* "No"))
   (or *o2-layer* (setq *o2-layer* "Source"))
 
-	; Prompt for offset distance and options until a distance is entered or the prompt is cancelled
+	; Prompt for offset distance and options until a distance is entered or the default is accepted
   (while
     (progn
       (princ (strcat "\nCurrent settings: Erase source=" *o2-erase*
@@ -100,20 +100,20 @@
 				)
         (setvar "CMDECHO" 0) ; Suppress command echoing for cleaner output
         (command "_.UNDO" "_BE") ; Begin an undo group
-        ; Offset to both sides, using the source layer or the current layer
+        ; Offset to one side, using the source layer or the current layer
         (command "_.OFFSET" "_E" "_N" "_L" (strcat "_" *o2-layer*)
                  d sel "_non" (polar pt 1.234 gap) "")
-        ; Offset to the other side
+        ; Offset to the other side, OFFSET remembers the erase and layer settings
         (command "_.OFFSET" d sel "_non" (polar pt 1.234 (- gap)) "")
         
         ; Keep the source if no new object was created
         (if (and (= *o2-erase* "Yes") (not (eq prev (entlast))))
-          (entdel obj)) ; Delete the source object if it was erased
+          (entdel obj)) ; Erase the source object
         (command "_.UNDO" "_E") ; End the undo group
         (setvar "CMDECHO" _echo) ; Restore the original CMDECHO value
-        (setq _echo nil) ; Reset _echo to nil to avoid undoing again on error
+        (setq _echo nil) ; Reset _echo so *error* does not end an already closed undo group
       )
-			; If the selected object is not a supported type, display an error message
+			; Unsupported object type or no snap point found, display a message
       (princ "\nCannot offset that object.")
     )
   ) 
